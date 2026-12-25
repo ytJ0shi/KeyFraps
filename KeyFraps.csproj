@@ -1,0 +1,46 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>KeyFraps</AssemblyName>
+    <RootNamespace>KeyFraps</RootNamespace>
+
+    <!-- Zentrale Versionsnummer: einzige Quelle fuer Start-Splash, Settings und Datei-Eigenschaften -->
+    <Version>1.5.1</Version>
+    <InformationalVersion>1.5.1</InformationalVersion>
+    <ApplicationIcon>Assets\KeyFraps.ico</ApplicationIcon>
+
+    <!-- exe/dll landen direkt im Projektordner statt in bin\Debug\net8.0-windows\ -->
+    <OutputPath>.\build\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <BaseIntermediateOutputPath>obj\</BaseIntermediateOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Schriften (Google Fonts, SIL OFL); Ressourcenname: KeyFraps.Fonts.<Datei> -->
+    <EmbeddedResource Include="Fonts\*.ttf" LogicalName="KeyFraps.Fonts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\KeyFraps.ico" LogicalName="KeyFraps.Assets.KeyFraps.ico" />
+    <EmbeddedResource Include="Assets\KeyFraps.png" LogicalName="KeyFraps.Assets.KeyFraps.png" />
+    <EmbeddedResource Include="CHANGELOG.md" LogicalName="KeyFraps.CHANGELOG.md" />
+    <!-- Skin-Grafiken (3D-Tasten, PS5-Controller, Tablet); Ressourcenname: Skins/<Unterordner>/<Datei> -->
+    <EmbeddedResource Include="Assets\Skins\**\*" LogicalName="Skins/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lizenztexte liegen neben der exe (Pflicht fuer GPL, Ms-PL, MIT und OFL) -->
+    <None Include="LICENSE;LICENSE-EXCEPTION.txt;THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="Svg" Version="3.4.7" />
+  </ItemGroup>
+
+</Project>

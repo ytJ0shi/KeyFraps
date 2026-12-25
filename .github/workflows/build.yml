@@ -1,0 +1,89 @@
+# Builds KeyFraps, packs it with Velopack and publishes release v<Version> (KeyFraps.csproj) in this repo.
+# Started by hand only. On other branches than main it only builds and keeps the installer as an artifact.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+env:
+  VPK_VERSION: 1.2.161
+  REPO_URL: https://github.com/${{ github.repository }}
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  release:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Read the version and refuse to overwrite a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          [xml]$proj = Get-Content KeyFraps.csproj
+          $v = ($proj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "unexpected version '$v'" }
+          if ($env:GITHUB_REF -eq 'refs/heads/main') {
+            $tags = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/v$v" --jq '.[].ref'
+            $releases = gh release list --repo $env:GITHUB_REPOSITORY --limit 1000 --json tagName --jq '.[].tagName'
+            if ($tags -contains "refs/tags/v$v" -or $releases -contains "v$v") { throw "v$v already exists, raise the version in KeyFraps.csproj" }
+          }
+          "VERSION=$v" >> $env:GITHUB_ENV
+
+      # Self-contained: runs without .NET installed.
+      - name: Publish
+        run: dotnet publish KeyFraps.csproj -c Release -r win-x64 --self-contained true -o publish
+
+      - name: Install vpk
+        run: dotnet tool install -g vpk --version $env:VPK_VERSION
+
+      # Base for the small delta update. The first release in a repo has none.
+      - name: Download the previous release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $count = gh release list --repo $env:GITHUB_REPOSITORY --exclude-drafts --exclude-pre-releases --json tagName --jq length
+          if ([int]$count -eq 0) { 'No previous release, full package only.'; exit 0 }
+          vpk download github --repoUrl $env:REPO_URL --token $env:GH_TOKEN -o releases
+
+      - name: Pack
+        run: >
+          vpk pack --packId KeyFraps --packTitle KeyFraps --packAuthors ytJ0shi
+          --packVersion $env:VERSION --packDir publish --mainExe KeyFraps.exe
+          --icon Assets/KeyFraps.ico --outputDir releases
+
+      - name: Keep the installer as an artifact
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: KeyFraps-${{ env.VERSION }}-Setup
+          path: releases/KeyFraps-win-Setup.exe
+
+      - name: Publish the release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          vpk upload github --repoUrl $env:REPO_URL --token $env:GH_TOKEN --outputDir releases
+          --publish --releaseName "KeyFraps v$env:VERSION" --tag "v$env:VERSION" --targetCommitish $env:GITHUB_SHA
